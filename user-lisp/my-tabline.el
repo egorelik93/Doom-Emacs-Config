@@ -1,4 +1,4 @@
-;;; user-lisp/my-tabline.el -*- lexical-binding: t; no-byte-compile: t; no-native-compile: t; -*-
+;;; user-lisp/my-tabline.el -*- lexical-binding: t; -*-
 
 (require 'doom-lib)
 (require 'el-patch)
