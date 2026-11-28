@@ -127,9 +127,20 @@
 
 ;; Get a basic git commit experience even without magit
 (unless (modulep! :tools magit)
-  ;; Unfortunately, git-commit cannot be installed without the full magit,
-  ;; but at least we don't have to load all of it.
-  (package! magit)
+  ;; Unfortunately, modern git-commit cannot be installed without the full magit.
+  ;; It loads most of magit (which in doom then loads on every startup),
+  ;; which rather defeats the point of not enabling magit.
+  ;; I have made the determination that, even unmaintained, the old version
+  ;; is still better than an AI-generated mode I am unlikely to update.
+  (package! git-commit
+    ;; This is tag v4.0.0, the last time git-commit was available standalone.
+    ;; Contrary to doom documentation, :branch isn't really meant for tags
+    ;; and doesn't always work.
+    :pin "020aca7c9c4154dbc4a72acbd56165ecccea1bf1"
+    :recipe
+    (:host github
+     :repo "magit/magit"
+     :files ("lisp/git-commit*.el")))
   )
 
 (package! benchmark-init)
