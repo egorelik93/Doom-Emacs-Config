@@ -1028,6 +1028,24 @@ mapping will always be the ESC prefix map."
     ;  (equal (+workspace-current-name) name))))
 
 
+;; Suggested by Claude.
+;; The initial buffer when starting emacs with a file does not seem
+;; to get added to the workspace.
+;; This ends up messing up tabs, since doom configures tabs to be
+;; workspace-specific.
+(add-hook 'doom-init-ui-hook
+          (defun +my/workspaces-add-startup-buffers-h ()
+            "Add buffers opened before `persp-mode' started to this workspace."
+            (when (and file-name-history (bound-and-true-p persp-mode))
+              (persp-add-buffer
+               (seq-filter (lambda (buf)
+                             (or (buffer-file-name buf)
+                                 (eq (buffer-local-value 'major-mode buf) 'dired-mode)))
+                           (buffer-list))
+               (get-current-persp) nil nil)))
+          90) ; run after `persp-mode' is enabled
+
+
 (map! :leader :prefix "o"
       (:when (modulep! :term ghostel)
         :desc "Toggle ghostel popup" "t" #'+ghostel/toggle
