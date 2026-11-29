@@ -144,8 +144,9 @@ are open."
 (load! "+themes")
 
 
-(setq doom-modeline-window-width-limit 100)
-(setq doom-modeline-buffer-file-name-style 'truncate-with-project)
+(after! doom-modeline
+  (require 'my-modeline)
+  )
 
 (use-package! breadcrumb
   :defer t

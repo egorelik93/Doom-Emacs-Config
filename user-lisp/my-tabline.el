@@ -100,7 +100,7 @@ Inhibit display of the tab bar in current window where
                 tabs tabs-width align)
 
            (cond
-            ((< splitpoint 20))
+            ((< splitpoint (+ 20 (string-width (buffer-name)))))
             ((= my-tabline--splitpoint splitpoint)
              (setq tabs (or (centaur-tabs-template centaur-tabs-current-tabset)
                             (centaur-tabs-line-format centaur-tabs-current-tabset))))
