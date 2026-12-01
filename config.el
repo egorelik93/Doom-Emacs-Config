@@ -1139,6 +1139,18 @@ mapping will always be the ESC prefix map."
   ; Unfortunately, Windows steals C-<escape>
   (advice-add #'claude-code-ide--configure-vterm-buffer :after (lambda ()
                 (local-set-key (kbd "<escape>") #'claude-code-ide-send-escape)))
+
+  ;; Created by Claude.
+  (when (featurep :system 'windows)
+    ;; On native Windows, `shell-file-name-quote-list' is nil, so
+    ;; `split-string-shell-command' ignores the backslash escapes that
+    ;; `shell-quote-argument' produces for Bash.
+    (defvar shell-file-name-quote-list)
+    (defadvice! +claude-code-ide-parse-command-a (fn command)
+      :around #'claude-code-ide--parse-command-string
+      (require 'shell)
+      (let ((shell-file-name-quote-list (or shell-file-name-quote-list '(?\s))))
+        (funcall fn command))))
   )
 
 
