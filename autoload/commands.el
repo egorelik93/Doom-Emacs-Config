@@ -13,5 +13,7 @@
 ;;;###autoload
 (defun my/org-copy-link-to-pos ()
   (interactive)
-  (kill-new (format "[[file:%s::%i]]" buffer-file-name (line-number-at-pos)))
+  (kill-new (format "[[file:%s::%i]]"
+                    (abbreviate-file-name (buffer-file-name))
+                    (line-number-at-pos)))
   )
