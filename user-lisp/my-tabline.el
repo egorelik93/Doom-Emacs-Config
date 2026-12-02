@@ -12,6 +12,8 @@
   (floor (* (window-total-width) my-tabline-splitpoint))
   )
 
+(defvar my-tabline-breadcrumb-min-length 19)
+
 (defvar-local my-tabline--splitpoint 0)
 
 ;; Changes centaur-tabs to judge visibility based on splitpoint.
@@ -60,7 +62,7 @@
               (centaur-tabs-scroll tabset -1)
               (setq elts (cdr elts))))))
       (setq elts (nreverse elts))
-      (setq centaur-tabs--track-selected nil))
+      (el-patch-remove (setq centaur-tabs--track-selected nil)))
     ;; Format remaining tabs.
     (while tabs
       (setq elts (cons (centaur-tabs-line-tab (car tabs)) elts)
@@ -100,7 +102,7 @@ Inhibit display of the tab bar in current window where
                 tabs tabs-width align)
 
            (cond
-            ((< splitpoint (+ 20 (string-width (buffer-name)))))
+            ((< splitpoint my-tabline-breadcrumb-min-length))
             ((= my-tabline--splitpoint splitpoint)
              (setq tabs (or (centaur-tabs-template centaur-tabs-current-tabset)
                             (centaur-tabs-line-format centaur-tabs-current-tabset))))
