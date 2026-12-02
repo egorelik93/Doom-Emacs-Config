@@ -64,13 +64,18 @@
   ;;                            (claude-code-ide-mcp-server-ensure-server)
   ;;                            session-id)))))))
 
+  ;; Copied from the documentation of this variable.
   (setq agent-shell-permission-responder-function
-      (agent-shell-make-permission
-       '((allow (read . ("*")))
-         (ask   (write . ("*"))
-                (execute . ("*"))
-                (mcp . ("*"))))))
-
+        (lambda (permission)
+          (when-let* (((equal (map-elt (map-elt permission :tool-call) :kind)
+                             "read"))
+                      (choice (seq-find
+                                (lambda (option)
+                                  (equal (map-elt option :kind) "allow_once"))
+                                (map-elt permission :options))))
+            (funcall (map-elt permission :respond)
+                     (map-elt choice :option-id))
+            t)))
   )
 
 (unless (modulep! :tools llm)
