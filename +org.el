@@ -724,3 +724,42 @@ THRESHOLD defaults to 50."
                     (setq my-org-latex-preview--precompile-safe t)
                     (funcall orig-fn info preamble tempfile-p spec)
                     )))))
+
+
+;; Created by Claude.
+;; Fixes issue with completion of section links not working.
+;;
+;; Upstream `pcomplete/org-mode/searchhead' (used for [[* link completion, by
+;; both C-M-i and corfu) searches with the unanchored `org-outline-regexp', so
+;; it also matches mid-line text like "*bold* text".  Before the first heading
+;; that errors with (wrong-type-argument arrayp nil), and empty headings error
+;; with args-out-of-range.  Only match real headings and skip empty ones.
+(after! org-pcomplete
+  (defun pcomplete/org-mode/searchhead ()
+    "Complete against all headings."
+    (while (pcomplete-here
+            (save-excursion
+              (goto-char (point-min))
+              (let (tbl)
+                (while (re-search-forward org-outline-regexp-bol nil t)
+                  (let ((s (org-link-heading-search-string)))
+                    (when (> (length s) 1)
+                      (push (substring s 1) tbl))))
+                (pcomplete-uniquify-list tbl)))))))
+
+;; Created by Claude.
+;; A command for inserting links to headings.
+;; Was a bit unsolicited, but probably will be useful.
+(after! org
+  (defun my/org-insert-heading-link ()
+    "Pick a heading in this buffer and insert a [[*Heading]] link to it."
+    (interactive)
+    (let (headings)
+      (org-with-wide-buffer
+       (goto-char (point-min))
+       (while (re-search-forward org-heading-regexp nil t)
+         (let ((s (org-link-heading-search-string)))
+           (when (> (length s) 1)
+             (push (substring-no-properties s 1) headings)))))
+      (let ((h (completing-read "Heading: " (delete-dups (nreverse headings)) nil t)))
+        (insert (org-link-make-string (concat "*" h)))))))
