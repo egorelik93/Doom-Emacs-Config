@@ -25,6 +25,8 @@
 This allow +lookup/documentation to continue working."
   (list 'backquote (cdr doom-spec)))
 
+(defconst my-benchmark-init nil)
+
 (defconst my-enable-evil nil)
 (defconst my-enable-evil-everywhere nil)
 (defconst my-redirect-evil-emacs-maps t)
@@ -367,6 +369,11 @@ If the value here is not appropriate, set this manually in local/init.el.
    (defun my-redirect-evil-maps ()
      (load! "redirect-evil-to-boon" doom-user-dir)
      )))
+
+
+(when my-benchmark-init
+  (add-hook! 'doom-before-modules-init-hook (benchmark-init/activate))
+)
 
 
 ;; A new optimization in Emacs 31, seems to shave of varying amounts of

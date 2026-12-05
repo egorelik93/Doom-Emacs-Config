@@ -1122,10 +1122,13 @@ mapping will always be the ESC prefix map."
   )
 
 (use-package! claude-code-ide
+  :defer t
   ;:bind ("C-c C-'" . claude-code-ide-menu) ; Set your favorite keybinding
-  :config
+  :init
   (map! :leader "M-'" #'claude-code-ide-menu
                 "C-'" #'claude-code-ide-menu)
+
+  :config
   (claude-code-ide-emacs-tools-setup) ; Optionally enable Emacs MCP tools
 
   ;; Be careful to not use left arrow to get to old sessions;
