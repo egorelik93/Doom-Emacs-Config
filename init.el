@@ -387,6 +387,17 @@ If the value here is not appropriate, set this manually in local/init.el.
 (setq el-patch-enable-use-package-integration nil)
 
 
+(unless noninteractive
+  (defvar my-frame-dims-file (expand-file-name "my-frame-dims.eld" doom-cache-dir))
+
+  ;; Motivated by but not based on https://www.reddit.com/r/emacs/comments/1ydmwg6/a_function_to_reduce_startup_flicker/
+  (when (file-exists-p my-frame-dims-file)
+    (with-temp-buffer
+      (insert-file-contents my-frame-dims-file)
+      (goto-char (point-min))
+      (setq window-system-default-frame-alist (read (current-buffer))))))
+
+
 
 
 ; Must be at end of file

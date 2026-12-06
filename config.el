@@ -775,6 +775,17 @@ mapping will always be the ESC prefix map."
       ;            ))
       )))
 
+(defun my/save-default-frame-dims ()
+  "Save the current value of `window-system-default-frame-alist' to disk
+for use by init.
+
+This can reduce flicker at startup."
+  (interactive)
+    (with-temp-file my-frame-dims-file
+      (prin1 window-system-default-frame-alist (current-buffer))
+      )
+    )
+
 ; Disables rebase mode, if desired.
 ;(use-package! magit
 ;  :defer t
