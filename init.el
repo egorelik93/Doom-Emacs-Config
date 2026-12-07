@@ -387,15 +387,36 @@ If the value here is not appropriate, set this manually in local/init.el.
 (setq el-patch-enable-use-package-integration nil)
 
 
-(unless noninteractive
-  (defvar my-frame-dims-file (expand-file-name "my-frame-dims.eld" doom-cache-dir))
+;; Replaces my/base-factor-[width/height].
+;; Must be set in local/init.el.
+;; Using these instead eliminates flicker.
+(defvar my/frame-width-base-factor nil
+  "Percentage of screen to set default frame width to, e.g. 0.30")
+(defvar my/frame-height-base-factor nil
+  "Percentage of screen to set default frame height to, e.g. 0.35")
 
-  ;; Motivated by but not based on https://www.reddit.com/r/emacs/comments/1ydmwg6/a_function_to_reduce_startup_flicker/
-  (when (file-exists-p my-frame-dims-file)
-    (with-temp-buffer
-      (insert-file-contents my-frame-dims-file)
-      (goto-char (point-min))
-      (setq window-system-default-frame-alist (read (current-buffer))))))
+;; Ultimately descended from https://www.reddit.com/r/emacs/comments/9c0a4d/tip_setting_initial_frame_size_and_position/
+(defun my/default-frame-dims (base-factor-width base-factor-height)
+  (let* (
+         (a-width (* (x-display-pixel-width) base-factor-width))
+         (a-height (* (x-display-pixel-height) base-factor-height))
+         (a-left (truncate (/ (- (x-display-pixel-width) a-width) 2)))
+         (a-top (truncate (/ (- (x-display-pixel-height) a-height) 2))))
+    `(
+      (left . ,(truncate a-left))
+      (top . ,(truncate a-top))
+      (width . (text-pixels . ,(truncate a-width)))
+      (height . (text-pixels . ,(truncate a-height))))))
+
+(defun my/early-setup-frame-dims ()
+  (when (and my/frame-width-base-factor my/frame-height-base-factor)
+    (setq default-frame-alist
+          (append
+           default-frame-alist
+           (my/default-frame-dims my/frame-width-base-factor my/frame-height-base-factor)))))
+
+(unless noninteractive
+  (add-hook 'before-init-hook #'my/early-setup-frame-dims))
 
 
 

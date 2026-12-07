@@ -726,17 +726,7 @@ mapping will always be the ESC prefix map."
 ;      (my/set-initial-frame 0.30 0.35)))
 
 ; Updated version
-(defun my/default-frame-dims (base-factor-width base-factor-height)
-  (let* (
-         (a-width (* (display-pixel-width) base-factor-width))
-         (a-height (* (display-pixel-height) base-factor-height))
-         (a-left (truncate (/ (- (display-pixel-width) a-width) 2)))
-         (a-top (truncate (/ (- (display-pixel-height) a-height) 2))))
-    `(
-      (left . ,(truncate a-left))
-      (top . ,(truncate a-top))
-      (width . (text-pixels . ,(truncate a-width)))
-      (height . (text-pixels . ,(truncate a-height))))))
+;; my/default-frame-dims was moved to init.el.
 
 (defun my/set-frame-dims (dims)
   (setq frame-resize-pixelwise t)
@@ -775,16 +765,7 @@ mapping will always be the ESC prefix map."
       ;            ))
       )))
 
-(defun my/save-default-frame-dims ()
-  "Save the current value of `window-system-default-frame-alist' to disk
-for use by init.
-
-This can reduce flicker at startup."
-  (interactive)
-    (with-temp-file my-frame-dims-file
-      (prin1 window-system-default-frame-alist (current-buffer))
-      )
-    )
+(setq frame-resize-pixelwise t)
 
 ; Disables rebase mode, if desired.
 ;(use-package! magit
