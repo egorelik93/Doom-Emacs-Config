@@ -1238,19 +1238,43 @@ are served via wsl.localhost using `my/wsl-distro-name'."
          (* "\e[" (? "?") (* (any digit ";")) letter (* " "))
          ))
 
+  ;; Seems to be causing issues with connections to other sh-compatible shells like
+  ;; ash on busybox.
+  ;; Can add these to tramp-remote-shell-args for sshwsl, but strangely seems to be working
+  ;; without them now. As best as I can tell from logs, since we set
+  ;; remote-shell to zsh in that method, the only use of sh is as
+  ;; the encoding shell, which is local (and seems to work despite lacking extra args).
+  ;; Update: If we wanted to use sh for remote-shell (for some reason),
+  ;; adding the extra args directly to remote-shell (NOT remote-shell-args; doesn't seem to be enough)
+  ;; seems to work.
+  ;;
   ;; These arguments are essential for -T working with wsl; we either need to set them up here or add them manually
   ;; to tramp-remote-shell.
   ;; The necessary arguments for bash and zsh are already built in -
   ;; but any deviations in tramp-remote-shell from their regex would need to be accounted for here.
-  (after! tramp-sh
-    (push `(,(rx (| bos "/") "sh" eos) . "-noediting -norc -noprofile") tramp-sh-extra-args))
+  ;;(after! tramp-sh
+  ;;  (push `(,(rx (| bos "/") "sh" eos) . "-noediting -norc -noprofile") tramp-sh-extra-args))
 
   (add-to-list
    'tramp-methods
-   '("sshwsl" (tramp-login-program "ssh")
+   `("sshwsl" (tramp-login-program "ssh")
      (tramp-login-args
       (("-l" "%u") ("-p" "%p") ("%c") ("-e" "none") ("-T")
-       ("-o" "RemoteCommand=\"wsl.exe -e env HISTFILE=/dev/null PS1='$ ' %l\"") ("%h")))
+       ("-o"
+        ;; If the Windows SSH Server is using Git Bash as the shell,
+        ;; this is necessary to ensure WSL paths don't get messed up
+        ;; (especially if remote-shell is an absolute path, but concerned about any file's absolute path).
+        ;; This trick, created by Claude,
+        ;; lets the command work regardless of whether the target shell on Windows is powershell or msys.
+        ,(concat
+          "RemoteCommand=\""
+          (replace-regexp-in-string
+           "\"" "\\\\\""
+           (replace-regexp-in-string
+            "\\\\" "\\\\\\\\"
+            "echo \\\" >/dev/null; export MSYS2_ARG_CONV_EXCL='*'; export MSYS_NO_PATHCONV=1; : '\" >$null; $null=\"'\\\"; "))
+          "wsl.exe -e env HISTFILE=/dev/null PS1='$ ' %l\""))
+       ("%h")))
      (tramp-async-args (("-q"))) (tramp-remote-shell "zsh")
      (tramp-remote-shell-login ("-l")) (tramp-remote-shell-args ("-c"))))
   )
