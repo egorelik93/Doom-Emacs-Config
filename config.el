@@ -1086,6 +1086,15 @@ mapping will always be the ESC prefix map."
 
   (add-to-list 'ghostel-tramp-shells '("sshx" login-shell))
   (add-to-list 'ghostel-tramp-shells '("rpc" login-shell))
+  ;; Created by Claude, in association with the tramp sshwsl and wsl methods above.
+  ;; The wsl Tramp method has no real tty on the WSL side, so a bare shell is
+  ;; non-interactive (no prompt).  `script' allocates a pty inside WSL.
+  ;; Known limits: window size isn't forwarded (stty size is 0 0) and Ghostel
+  ;; can't inject shell integration, since it doesn't see zsh.
+  (add-to-list 'ghostel-tramp-shells
+               '("wsl" "/usr/bin/script" nil "-qfec" "zsh -l -i" "/dev/null"))
+  (add-to-list 'ghostel-tramp-shells
+               '("sshwsl" "/usr/bin/script" nil "-qfec" "zsh -l -i" "/dev/null"))
   )
 
 (after! vterm
@@ -1273,10 +1282,29 @@ are served via wsl.localhost using `my/wsl-distro-name'."
            (replace-regexp-in-string
             "\\\\" "\\\\\\\\"
             "echo \\\" >/dev/null; export MSYS2_ARG_CONV_EXCL='*'; export MSYS_NO_PATHCONV=1; : '\" >$null; $null=\"'\\\"; "))
-          "wsl.exe -e env HISTFILE=/dev/null PS1='$ ' %l\""))
+          ;; Updated based on Claude's fix to wsl method.
+          "wsl.exe -e sh -c \\\"exec 2>&1; exec env HISTFILE=/dev/null PS1='$ ' %l\\\"\""))
        ("%h")))
      (tramp-async-args (("-q"))) (tramp-remote-shell "zsh")
      (tramp-remote-shell-login ("-l")) (tramp-remote-shell-args ("-c"))))
+
+  ;; Chaining with ssh doesn't seem to work, so use sshwsl instead.
+  ;; For that reason, at the moment this is more a cool idea than particularly useful.
+  (add-to-list
+   'tramp-methods
+   '("wsl" (tramp-login-program "wsl")
+     (tramp-login-args
+      (("-d" "%h")
+       ;; This piece figured out by Claude.
+       ;; Shells write prompts to stderr and command output to stdout, and
+       ;; wsl.exe relays those as two independent streams, so the prompt can
+       ;; overtake the output of the previous command.  Tramp then never sees
+       ;; the end-of-output prompt at the end of the buffer.  Merge stderr into
+       ;; stdout on the Linux side, before wsl.exe sees them.
+       ("sh -c \"exec 2>&1; exec env HISTFILE=/dev/null PS1='$ ' %l\"")
+       ))
+     (tramp-remote-shell "zsh")
+     ))
   )
 
 (unless (featurep :system 'windows)
