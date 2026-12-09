@@ -325,6 +325,10 @@ continues to function despite using a dynamic list of modules."
        ,@(my-modules-get-replacement my-modules-local-user t t)
        ))
 
+;; If you're a dark-mode user who suffers from the "flash of white Emacs" when
+;; you first open Emacs, uncomment this (and adjust the color as you like).
+;; (add-to-list 'initial-frame-alist '(background-color . "#000000"))
+
 
 (defun my-set-org-latex-preview-dvisvgm3-minor-version (minor-version)
   "IMPORTANT FOR Windows-to-WSL crossover!
