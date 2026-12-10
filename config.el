@@ -1308,8 +1308,8 @@ are served via wsl.localhost using `my/wsl-distro-name'."
   )
 
 (unless (featurep :system 'windows)
-  (use-package! msgpack :after tramp)
-  (use-package! tramp-rpc :after (msgpack tramp)))
+  (use-package! msgpack :defer t)
+  (use-package! tramp-rpc :after tramp :defer-incrementally msgpack))
 
 
 (when (featurep :system 'windows)
