@@ -1044,7 +1044,180 @@ mapping will always be the ESC prefix map."
         :desc "Open ghostel here"    "T" #'+ghostel/here)
       )
 
+;; Created by Claude.
+(defun my/ghostel-local ()
+  "Open a new ghostel terminal in the local home directory."
+  (interactive)
+  (my/ghostel-in-directory "~/"))
+
+;; Created by Claude.
+(defun my/ghostel-in-directory (dir)
+  "Open a new ghostel terminal in DIR, which may be local or remote.
+Interactively, prompt starting from the local home directory."
+  (interactive (list (read-directory-name "Terminal in: " "~/")))
+  (require 'ghostel)
+  (let ((default-directory (file-name-as-directory (expand-file-name dir))))
+    (ghostel-create nil '(display-buffer-same-window))))
+
+;; Created by Claude.
+;; Fallback for hosts where a TRAMP ghostel shell doesn't work, e.g. BusyBox
+;; without stty: such a shell inherits -echo and -onlcr from the pty Emacs
+;; creates, and can't undo it.  Running ssh in a local ghostel terminal avoids
+;; that pty, while `default-directory' still points at the remote.
+(defconst my/ghostel-ssh-prompt-regexp
+  (rx string-start
+      (group (+ (not (any " \t\n:@"))) "@" (+ (not (any " \t\n:@"))))
+      ":" (group (any "~/") (*? nonl))
+      (any "#$") (? " ") string-end)
+  "Match a whole \"user@host:/path# \" prompt with nothing typed after it.
+Group 1 is user@host and group 2 is the directory.")
+
+(defvar-local my/ghostel-ssh--identity nil
+  "The user@host of the first prompt seen in this buffer.")
+
+(defvar-local my/ghostel-ssh--last-line nil
+  "The cursor line at the previous directory check.")
+
+(defun my/ghostel-ssh--cursor-line ()
+  "Return the line up to the terminal cursor, joining soft-wrapped rows.
+Return nil if there is no cursor, or if there is text after it."
+  (when-let* ((cursor (ghostel-cursor-point))
+              ((<= cursor (point-max))))
+    (save-excursion
+      (goto-char cursor)
+      (when (looking-at-p "[ \t]*$")
+        (forward-line 0)
+        (while (and (not (bobp)) (get-text-property (1- (point)) 'ghostel-wrap))
+          (forward-line -1))
+        (substring-no-properties
+         (ghostel--filter-soft-wraps (buffer-substring (point) cursor)))))))
+
+(defun my/ghostel-ssh--track-directory (buffer prefix)
+  "Set BUFFER's `default-directory' from the prompt at the cursor.
+PREFIX is the TRAMP prefix of the remote.  To avoid being fooled by
+output, the prompt must be unchanged since the previous check, and have
+the same user@host as the first one seen."
+  (with-current-buffer buffer
+    (let* ((line (my/ghostel-ssh--cursor-line))
+           (stable (equal line my/ghostel-ssh--last-line)))
+      (setq my/ghostel-ssh--last-line line)
+      (when (and stable line (string-match my/ghostel-ssh-prompt-regexp line))
+        (let ((identity (match-string 1 line))
+              (path (match-string 2 line)))
+          (unless my/ghostel-ssh--identity
+            (setq my/ghostel-ssh--identity identity))
+          (when (equal identity my/ghostel-ssh--identity)
+            (setq default-directory (file-name-as-directory (concat prefix path))
+                  list-buffers-directory default-directory)))))))
+
+(defun my/ghostel-ssh-command (directory)
+  "Return the remote command that starts a login shell in DIRECTORY."
+  ;; A relative path works for "~/", since ssh starts in the home directory.
+  (let ((dir (string-remove-prefix "~" (string-remove-prefix "~/" directory))))
+    (concat
+     (unless (string-empty-p dir)
+       (format "cd %s; " (tramp-shell-quote-argument dir)))
+     "TERM=xterm-256color; export TERM; "
+     "exec \"${SHELL:-/bin/sh}\" -l")))
+
+(defun my/ghostel-ssh (directory)
+  "Open a local ghostel terminal running ssh, starting in remote DIRECTORY.
+DIRECTORY is a TRAMP directory name using an ssh-like method.  Interactively,
+use `default-directory' if it is remote; otherwise, or with a prefix
+argument, prompt for a host.  `default-directory' then follows the remote
+shell as long as its prompt looks like \"user@host:/path#\"; nothing is
+written to the remote.  Multi-hop names are not supported; use
+ProxyJump in the ssh config instead."
+  (interactive
+   (list (if (and (file-remote-p default-directory) (not current-prefix-arg))
+             default-directory
+           (format "/ssh:%s:" (read-string "SSH to ([user@]host[#port]): ")))))
+  (require 'ghostel)
+  (require 'tramp-sh)
+  (let* ((vec (tramp-dissect-file-name directory))
+         (user (tramp-file-name-user vec))
+         (host (tramp-file-name-host vec))
+         (port (tramp-file-name-port vec))
+         (destination (concat (and user (concat user "@")) host)))
+    (unless (member (tramp-file-name-method vec) '("ssh" "sshx" "scp" "scpx" "rpc"))
+      (user-error "Not an ssh-like TRAMP method: %s" (tramp-file-name-method vec)))
+    (when (tramp-file-name-hop vec)
+      (user-error "Multi-hop TRAMP names are not supported"))
+    (let* ((default-directory (expand-file-name "~/"))
+           ;; TRAMP's ControlMaster options, so that we share its
+           ;; connection and don't have to authenticate again.
+           (sharing (split-string-and-unquote
+                     (format-spec (or (tramp-ssh-or-plink-options vec) "")
+                                  nil 'ignore)))
+           (buffer (generate-new-buffer (format "*ssh %s*" destination))))
+      (pop-to-buffer buffer)
+      (ghostel-exec buffer "ssh"
+                    (append sharing
+                            (and port (list "-p" (format "%s" port)))
+                            (list "-t" destination
+                                  (my/ghostel-ssh-command
+                                   (tramp-file-name-localname vec)))))
+      ;; Set only after spawning, so that ssh itself runs locally.
+      (with-current-buffer buffer
+        (setq default-directory (file-name-as-directory directory)
+              list-buffers-directory default-directory)
+        (let ((timer (run-with-timer 0.5 0.5 #'my/ghostel-ssh--track-directory
+                                     buffer (file-remote-p directory))))
+          (add-hook 'kill-buffer-hook (lambda () (cancel-timer timer)) nil t)))
+      buffer)))
+
+;; Created by Claude.
+;; With direct async, TRAMP runs a separate local ssh for the ghostel shell.
+;; ssh copies the modes of its local pty to the remote one, and Emacs creates
+;; ptys with -echo and -onlcr.  Ghostel fixes that with stty on the remote;
+;; fix it locally too, for remotes that don't have stty.
+(defvar connection-local-criteria-alist)
+(defun my/ghostel-sane-local-pty-a (fn program args &optional remote-p)
+  "Around advice for `ghostel--spawn-via-emacs' (FN PROGRAM ARGS REMOTE-P).
+For remote shells, enable direct async for /ssh: while FN runs, and make
+the local ssh that it starts run stty first.  Other remote processes are
+not affected."
+  (if (or (not remote-p)
+          (eq system-type 'windows-nt)) ; no local /bin/sh
+      (funcall fn program args remote-p)
+    ;; Bound only while FN runs.  Don't use `connection-local-set-profiles',
+    ;; which changes the global value even inside this binding.
+    (let ((connection-local-criteria-alist
+           (cons '((:application tramp :protocol "ssh") my/direct-async)
+                 connection-local-criteria-alist))
+          (wrap (lambda (make-process &rest plist)
+                  (let ((command (plist-get plist :command)))
+                    ;; The outer call, with :file-handler, passes unchanged.
+                    (when (and (not (plist-get plist :file-handler))
+                               (equal (car command) "ssh")
+                               (member "-t" command))
+                      (setq plist (plist-put
+                                   (copy-sequence plist) :command
+                                   (append '("/bin/sh" "-c"
+                                             "stty sane; exec \"$@\"" "sh")
+                                           command)))))
+                  (apply make-process plist))))
+      (advice-add 'make-process :around wrap)
+      (unwind-protect
+          (funcall fn program args remote-p)
+        (advice-remove 'make-process wrap)))))
+
 (after! ghostel
+  ;; Only defines the profile; the advice decides when it applies.
+  (connection-local-set-profile-variables 'my/direct-async
+                                          '((tramp-direct-async-process . t)))
+  (advice-add 'ghostel--spawn-via-emacs :around #'my/ghostel-sane-local-pty-a)
+  ;; Created by Claude.  Let connection-local profiles set `ghostel-term'.
+  (defadvice! my/ghostel-connection-local-term-a (fn)
+    :around #'ghostel--remote-term-preamble
+    (with-connection-local-variables (funcall fn)))
+  ;; Created by Claude.  Ghostel only passes -l to shells it recognizes, so
+  ;; without this ash doesn't read /etc/profile (and so loses its prompt).
+  ;; "/bin/sh" is the fallback if the login shell can't be detected.
+  (dolist (method '("ssh" "scp"))
+    (setf (alist-get method ghostel-tramp-shells nil nil #'equal)
+          '(login-shell "/bin/sh" "-l")))
+
   ;; Ported from vterm module
   (map! :map ghostel-semi-char-mode-map
         "C-q"   #'ghostel-send-next-key)
@@ -1208,6 +1381,59 @@ are served via wsl.localhost using `my/wsl-distro-name'."
      url)
    new-window))
 
+
+;; Created by Claude.
+;; Tags in the ssh config name connection-local profiles.  For example,
+;; "Tag busybox,foo" under a Host applies the profiles `busybox' and `foo'
+;; (those that are defined) to TRAMP connections to that host.
+(defvar connection-local-criteria-alist)
+(defvar connection-local-profile-alist)
+
+(defvar my/ssh-tags-cache (make-hash-table :test #'equal)
+  "Cache for `my/ssh-tags'.")
+
+(defun my/ssh-tags (host &optional user)
+  "Return the list of tags the ssh config gives HOST, logging in as USER.
+The Tag value is split at commas.  Results are cached; after editing the
+ssh config, use `my/ssh-tags-clear-cache'."
+  (with-memoization (gethash (cons user host) my/ssh-tags-cache)
+    (let ((default-directory (expand-file-name "~/"))) ; run ssh locally
+      (with-temp-buffer
+        ;; -G prints the configuration without connecting.
+        (when (and (eql 0 (ignore-errors
+                            (apply #'call-process "ssh" nil '(t nil) nil
+                                   "-G" (append (and user (list "-l" user))
+                                                (list "--" host)))))
+                   (progn (goto-char (point-min))
+                          (re-search-forward "^tag \\(.+\\)$" nil t)))
+          (split-string (match-string 1) "," t "[ \t]+"))))))
+
+(defun my/ssh-tags-clear-cache ()
+  "Forget cached ssh tags."
+  (interactive)
+  (clrhash my/ssh-tags-cache))
+
+(defun my/ssh-tag-profiles-a (fn criteria)
+  "Around advice for `hack-connection-local-variables' (FN CRITERIA).
+Also apply the profiles named by the host's ssh tags.  They take
+precedence over other connection-local profiles."
+  (let* ((host (plist-get criteria :machine))
+         (profiles
+          (and host
+               (member (plist-get criteria :protocol)
+                       '("ssh" "sshx" "scp" "scpx" "rpc" "sshwsl"))
+               (seq-filter (lambda (profile)
+                             (assq profile connection-local-profile-alist))
+                           (mapcar #'intern
+                                   (my/ssh-tags host (plist-get criteria :user))))))
+         (connection-local-criteria-alist
+          (if profiles
+              (cons (cons (list :machine host) profiles)
+                    connection-local-criteria-alist)
+            connection-local-criteria-alist)))
+    (funcall fn criteria)))
+
+(advice-add 'hack-connection-local-variables :around #'my/ssh-tag-profiles-a)
 
 (after! tramp
   ;;(setq tramp-shell-prompt-pattern
