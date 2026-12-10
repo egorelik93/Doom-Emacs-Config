@@ -31,6 +31,8 @@
       (agent-shell-make-environment-variables
        "CLAUDE_CODE_ENTRYPOINT" "emacs"))
 
+  ;; On Windows, can download standalone release and put them in PATH.
+  ;; Where npm is available, use npm -g install @agentclientprotocol/claude-agent-acp --prefix ~/.local.
   (setq agent-shell-preferred-agent-config (agent-shell-anthropic-make-claude-code-config))
 
   (setq agent-shell-session-restore-verbosity 'last)
@@ -76,6 +78,13 @@
             (funcall (map-elt permission :respond)
                      (map-elt choice :option-id))
             t)))
+
+
+  ;; agent-shell apparently tries to prevent sleep while processing,
+  ;; but this doesn't work on WSL.
+  ;; Apparently checking for WSL is already built in to doom emacs.
+  (when (featurep :system 'wsl)
+    (setq agent-shell-inhibit-system-sleep nil))
   )
 
 (unless (modulep! :tools llm)

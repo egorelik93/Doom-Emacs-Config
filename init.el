@@ -318,6 +318,7 @@ continues to function despite using a dynamic list of modules."
        ;;
        ;; :tools
        ;; vulpea
+       ;; my-agent-shell
        ;;
        ;; :email
        ;; my-gnus
