@@ -632,8 +632,41 @@ mapping will always be the ESC prefix map."
 
 (setq frame-resize-pixelwise t)
 
+;; Created by Claude
+;; Doom only sets this outside daemon mode. It stops later font changes
+;; from resizing the frame to a whole number of rows and columns.
+(when (daemonp)
+  (setq frame-inhibit-implied-resize t))
 
-(when (cl-some (lambda (arg)
+;; Skipped when the base factors are unset, e.g. on sites still using
+;; `my/setup-frame-dims'.
+(when (and (daemonp)
+           my/frame-width-base-factor
+           my/frame-height-base-factor)
+  ;; Daemon frames must know the font at creation time, or the pixel size from
+  ;; `default-frame-alist' is converted to rows/columns using the system font.
+  (add-hook 'doom-after-init-hook
+            (defun my/daemon-set-frame-font-h ()
+              (when doom-font
+                (setf (alist-get 'font default-frame-alist)
+                      (font-xlfd-name doom-font)))))
+  ;; The first client frame still comes out slightly small, so restore the
+  ;; exact size once, after Doom's own hooks have run.
+  (add-hook 'server-after-make-frame-hook
+            (defun my/daemon-fix-first-frame-size-h ()
+              (when (display-graphic-p)
+                (let ((dims (my/default-frame-dims my/frame-width-base-factor
+                                                   my/frame-height-base-factor)))
+                  (set-frame-size nil
+                                  (cdr (alist-get 'width dims))
+                                  (cdr (alist-get 'height dims))
+                                  t))
+                (remove-hook 'server-after-make-frame-hook
+                             #'my/daemon-fix-first-frame-size-h)))
+            90))
+
+
+(when (cl-some(lambda (arg)
            (string-match-p "ediff" arg))
          command-line-args)
   ;(remove-hook 'window-setup-hook #'doom-init-ui-h)
