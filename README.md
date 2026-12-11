@@ -21,7 +21,7 @@ local/modules.el.
   which natively compiles and generates autoloads for these files.
   I use this as a home for semi-independent pieces of elisp - each file
   is like a mini-package, or contains complex modifications to some package.
-* [autoloads](autoloads) is the standard Doom Emacs autoloads dir.
+* [autoload](autoload) is the standard Doom Emacs autoload dir.
   If a file has autoloads but doesn't really need compilation, it goes here instead
   of [user-lisp](user-lisp). Generally this means collections of small functions,
   or infrastructure to support a small set of rarely-called functions.
