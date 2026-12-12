@@ -415,10 +415,27 @@ If the value here is not appropriate, set this manually in local/init.el.
 
 (defun my/early-setup-frame-dims ()
   (when (and my/frame-width-base-factor my/frame-height-base-factor)
-    (setq default-frame-alist
-          (append
-           default-frame-alist
-           (my/default-frame-dims my/frame-width-base-factor my/frame-height-base-factor)))))
+    (condition-case nil
+        (setq default-frame-alist
+            (append
+             default-frame-alist
+             (my/default-frame-dims my/frame-width-base-factor my/frame-height-base-factor)))
+      ;; `x-display-pixel-width' seems to fail in exactly one situation -
+      ;; when running in daemon mode in WSL; something about WSLg tricks
+      ;; emacs into running code that fails.
+      ;; `before-make-frame-hook' seems to be the earliest it will succeed -
+      ;; this misses initial frames, but conveniently that is not an issue for daemons.
+      ;; Given the narrow case, it probably does not make sense to optimize for it,
+      ;; instead treating it as a fallback we do not want running normally.
+      (error (add-hook 'before-make-frame-hook
+                       (defun my/fallback-setup-frame-dims ()
+                         (setq default-frame-alist
+                               (append
+                                default-frame-alist
+                                (my/default-frame-dims my/frame-width-base-factor my/frame-height-base-factor)))
+                         (remove-hook 'before-frame-make-hook #'my/fallback-setup-frame-dims)
+                         )
+                       )))))
 
 (unless noninteractive
   (add-hook 'before-init-hook #'my/early-setup-frame-dims))
