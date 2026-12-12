@@ -85,6 +85,14 @@ are open."
             (ignore-errors (delete-file lock))))))))
 
 
+;; Apparently emacs was designed to lock if multiple terminal
+;; frames on one daemon are in simultaneous use, assuming
+;; multiple users. For a single user it doesn't make sense.
+;; This is a new option, so keep an eye out to see if doom eventually
+;; sets it.
+(setq multiple-terminals-merge-keyboards t)
+
+
 ; Doom apparently sets the default scratch to Fundamental for faster loading,
 ; compared to the emacs default of lisp.
 ; Setting this to t causes doom's own scratch to inherit
