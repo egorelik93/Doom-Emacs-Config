@@ -3,6 +3,8 @@
 This is my personal Emacs config. I use Doom Emacs these days, so this
 is a .doom.d layout rather than the traditional .emacs.d.
 
+![Screenshot](screenshot.png)
+
 ## Structure
 
 I use this config on both both Windows and Linux, so [config.el](config.el)
