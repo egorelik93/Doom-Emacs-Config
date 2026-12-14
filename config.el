@@ -272,41 +272,80 @@ mapping will always be the ESC prefix map."
           (start-kbd-macro t t)))
     map))
 
+;; Created by Claude.
+;; kkp's setup defines keys in `input-decode-map' and reads the terminal's reply
+;; (which begins with ESC) with `read-event'. Both go through the wrapper that
+;; `my-esc' installs, so keep `my-esc' from returning `[escape]' for them.
+(defadvice! my-kkp-plain-esc-a (fn &rest args)
+  :around #'kkp--terminal-setup
+  (let ((my-esc-pred #'ignore))
+    (apply fn args)))
+
+;; Created by Claude.
+;; kkp decodes its keys through handlers at `ESC [ <digit>', which collides with
+;; the keymaps needed for the raw sequences above, all of which start with
+;; `ESC [ 2' or `ESC [ 3'. Where kkp is active it wins those two slots (so Esc,
+;; `CSI 27 u', decodes), and these sequences are handed to it here instead.
+;; kkp has no idea what they mean: it reads 25, 26, 28 and 32 as character codes.
+(defun my-kkp-active-p ()
+  "Non-nil if the kkp package has set up the current terminal.
+That is kkp's own notion of active: its key handlers are installed, even if the
+terminal reports no protocol enhancements enabled (the value is then 0)."
+  (and (fboundp 'kkp--active-p) (kkp--active-p (frame-terminal))))
+
 ; Must place all modifications to the low-level key maps here;
 ; They are "terminal-local" variables, which means they will be reset
 ; for any frames in a second terminal window.
 (defun my-init-key-translation-maps ()
-  (map! :map 'key-translation-map alt-tap-wsl #'translate-to-leader)
-  (map! :map 'key-translation-map alt-tap #'translate-to-leader)
-  (map! :map 'input-decode-map alt-tap-term-raw (kbd alt-tap))
+  ;; Comment by Claude:
+  ;; This function re-runs for each new frame. If that happens while a lone ESC
+  ;; is pending in `my-esc', defining keys through the ESC wrapper would get
+  ;; `[escape]' instead of the prefix map. Disable the translation meanwhile.
+  (let ((my-esc-pred #'ignore))
+    (map! :map 'key-translation-map alt-tap-wsl #'translate-to-leader)
+    (map! :map 'key-translation-map alt-tap #'translate-to-leader)
+    ;; Comment by Claude:
+    ;; kkp owns `ESC [ 2' and `ESC [ 3' in terminals where it is active (see
+    ;; `my-kkp-term-raw-a'), so these four raw sequences are only defined as keymap
+    ;; entries where kkp is not active.
+    (unless (my-kkp-active-p)
+      (map! :map 'input-decode-map alt-tap-term-raw (kbd alt-tap)))
 
-  (map! :map 'key-translation-map o-hold-wsl (kbd (concat "C-c " alt-tap)))
-  (map! :map 'key-translation-map o-hold (kbd (concat "C-c " alt-tap)))
+    (map! :map 'key-translation-map o-hold-wsl (kbd (concat "C-c " alt-tap)))
+    (map! :map 'key-translation-map o-hold (kbd (concat "C-c " alt-tap)))
 
-  (map! :map 'key-translation-map alt-dbl-tap-wsl #'translate-to-localleader)
-  (map! :map 'key-translation-map alt-dbl-tap #'translate-to-localleader)
-  (map! :map 'input-decode-map alt-dbl-tap-term-raw #'translate-to-localleader)
+    (map! :map 'key-translation-map alt-dbl-tap-wsl #'translate-to-localleader)
+    (map! :map 'key-translation-map alt-dbl-tap #'translate-to-localleader)
+    (unless (my-kkp-active-p)
+      (map! :map 'input-decode-map alt-dbl-tap-term-raw #'translate-to-localleader))
 
-  ; I have a number of old wsl-specific duplicate keybindings
-  ; before I added this, and I don't feel like cleaning them up,
-  ; but try to rely on this from now on.
-  ; Does not work for other key-translations however; we can't have duplicate
-  ; translations, so those cannot be used
-  ; here.
-  ; If their respective translations do not handle this, we'll need to continue specifying both.
-  ; Update as needed.
-  (map! :map 'key-translation-map
-        ctl-tap-wsl ctl-tap
-        ctl-dbl-tap-wsl ctl-dbl-tap)
-  (map! :map 'input-decode-map
-        ctl-tap-term-raw (kbd ctl-tap)
-        ctl-dbl-tap-term-raw (kbd ctl-dbl-tap))
+    ; I have a number of old wsl-specific duplicate keybindings
+    ; before I added this, and I don't feel like cleaning them up,
+    ; but try to rely on this from now on.
+    ; Does not work for other key-translations however; we can't have duplicate
+    ; translations, so those cannot be used
+    ; here.
+    ; If their respective translations do not handle this, we'll need to continue specifying both.
+    ; Update as needed.
+    (map! :map 'key-translation-map
+          ctl-tap-wsl ctl-tap
+          ctl-dbl-tap-wsl ctl-dbl-tap)
+    (unless (my-kkp-active-p)
+      (map! :map 'input-decode-map
+            ctl-tap-term-raw (kbd ctl-tap)
+            ctl-dbl-tap-term-raw (kbd ctl-dbl-tap)))
 
-  ; Based on evil-init-esc from evil-core.el
-  ; My alt-taps don't work without it.
-  (let ((esc-map (lookup-key input-decode-map [?\e])))
-    (map! :map input-decode-map [?\e]
-          `(menu-item "" ,esc-map :filter ,#'my-esc)))
+    ;; Outer guard created by Claude.
+    ;; Wrap only once per terminal; a second wrap would capture the wrapper.
+    (let ((term (frame-terminal)))
+      (when (and (eq (terminal-live-p term) t)
+                 (not (terminal-parameter term 'my-esc-wrapped)))
+        ; Based on evil-init-esc from evil-core.el
+        ; My alt-taps don't work without it.
+        (let ((esc-map (lookup-key input-decode-map [?\e])))
+          (map! :map input-decode-map [?\e]
+                `(menu-item "" ,esc-map :filter ,#'my-esc)))
+        (set-terminal-parameter term 'my-esc-wrapped t))))
   )
 (unless (daemonp) (my-init-key-translation-maps))
 (add-hook 'server-after-make-frame-hook #'my-init-key-translation-maps)
@@ -314,6 +353,27 @@ mapping will always be the ESC prefix map."
 
 ; Suppress evil's ESC handling in favor of our version.
 (setq evil-intercept-esc nil)
+
+;; Created by Claude.
+
+;; Each value is a key vector, or (RAW-SEQUENCE . FUNCTION) when FUNCTION decides by
+;; looking at the raw keys; kkp only reports the start of the sequence there.
+(defvar my-kkp-term-raw-keys
+  (list (cons (substring alt-tap-term-raw 2) (cons alt-tap-term-raw #'translate-to-leader))
+        (cons (substring alt-dbl-tap-term-raw 2) (cons alt-dbl-tap-term-raw #'translate-to-localleader))
+        (cons (substring ctl-tap-term-raw 2) (kbd ctl-tap))
+        (cons (substring ctl-dbl-tap-term-raw 2) (kbd ctl-dbl-tap))))
+
+(defadvice! my-kkp-term-raw-a (fn terminal-input)
+  :around #'kkp--translate-terminal-input
+  (let ((hit (assoc (concat terminal-input) my-kkp-term-raw-keys)))
+    (cond ((null hit) (funcall fn terminal-input))
+          ((consp (cdr hit))
+           (let ((raw (vconcat (listify-key-sequence (cadr hit)))))
+             (cl-letf (((symbol-function 'this-single-command-raw-keys)
+                        (lambda (&rest _) raw)))
+               (funcall (cddr hit) nil))))
+          (t (cdr hit)))))
 
 
 ;; Set my tab-to-spaces preferences.
