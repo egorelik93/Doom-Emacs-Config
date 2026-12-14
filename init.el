@@ -423,19 +423,20 @@ If the value here is not appropriate, set this manually in local/init.el.
       ;; `x-display-pixel-width' seems to fail in exactly one situation -
       ;; when running in daemon mode in WSL; something about WSLg tricks
       ;; emacs into running code that fails.
-      ;; `before-make-frame-hook' seems to be the earliest it will succeed -
-      ;; this misses initial frames, but conveniently that is not an issue for daemons.
+      ;; `window-system-initialization' seems to be the function that connects to the display.
       ;; Given the narrow case, it probably does not make sense to optimize for it,
       ;; instead treating it as a fallback we do not want running normally.
-      (error (add-hook 'before-make-frame-hook
-                       (defun my/fallback-setup-frame-dims ()
-                         (setq default-frame-alist
-                               (append
-                                default-frame-alist
-                                (my/default-frame-dims my/frame-width-base-factor my/frame-height-base-factor)))
-                         (remove-hook 'before-frame-make-hook #'my/fallback-setup-frame-dims)
-                         )
-                       )))))
+      ;; For that reason, we intentionally avoid using any macros here.
+      (error (advice-add
+              #'window-system-initialization :after
+              (defun my/fallback-setup-frame-dims (&rest _)
+                (let ((p (assq window-system window-system-default-frame-alist))
+                      (dims (my/default-frame-dims my/frame-width-base-factor my/frame-height-base-factor)))
+                  (if p
+                      (setcdr p (append (cdr p) dims))
+                    (setq window-system-default-frame-alist
+                          (cons (cons window-system dims) window-system-default-frame-alist)))))))
+               )))
 
 (unless noninteractive
   (add-hook 'before-init-hook #'my/early-setup-frame-dims))
