@@ -61,7 +61,11 @@ pass (list nil) instead to indicate a nil `cursor-type'
 
 ; Based on conditions in evil-esc from evil-core.el, but adds my own.
 (setq my-esc-pred (lambda () (and
-                         (not (bound-and-true-p boon-command-state))
+                         ;; We gain access to boon-quit in terminals
+                         ;; but in exchange lose access to keyboard-escape-quit.
+                         ;; We make up for this by adding some of the lost
+                         ;; functionality to boon-quit.
+                         ;;(not (bound-and-true-p boon-command-state))
                          (or (not (boundp 'evil-local-mode)) evil-local-mode (evil-ex-p)
                              (active-minibuffer-window))
                          (not (bound-and-true-p god-local-mode))
@@ -175,6 +179,41 @@ pass (list nil) instead to indicate a nil `cursor-type'
 
   ; Boon does not save the state normally, which I find annoying.
   (remove-hook 'window-selection-change-functions 'boon-reset-state-for-switchw)
+
+
+  ; Created by Claude.
+  ; Doom's `doom/escape' layers (snippets, popups, indicator refresh, etc.) are
+  ; designed around evil's state changes. `boon-quit' ends in a direct
+  ; `keyboard-quit' call, which bypasses the remap to `doom/escape'. Let boon's
+  ; own layers go first, then `doom-escape-hook', then the real `keyboard-quit',
+  ; the same order Doom uses with evil. Deliberately not ported from
+  ; `doom/escape': the macro guard (Esc should still be able to end a macro),
+  ; the `this-command' bookkeeping, and `inhibit-quit' (so C-g can still
+  ; interrupt a hung hook).
+  ; The replacement is a named function with the original passed via a dynamic
+  ; variable, not a closure: this file is loaded as source, where closures are
+  ; much more expensive to create.
+  ; Like stock `ESC ESC ESC', the third consecutive press exits a recursive
+  ; edit. Presses consumed by boon's own layers still count.
+
+  (defvar my-boon-quit--orig nil)
+  (defvar my-boon-quit--count 0)
+
+  (defun my-boon-quit--keyboard-quit ()
+    (interactive)
+    (or (run-hook-with-args-until-success 'doom-escape-hook)
+        (if (and (> (recursion-depth) 0) (>= my-boon-quit--count 3))
+            (exit-recursive-edit)
+          (funcall my-boon-quit--orig))))
+
+  (defadvice! my-boon-quit-doom-escape-a (fn &rest args)
+    :around #'boon-quit
+    (setq my-boon-quit--count
+          (if (eq last-command 'boon-quit) (1+ my-boon-quit--count) 1))
+    (let ((my-boon-quit--orig (symbol-function 'keyboard-quit)))
+      (letf! ((#'keyboard-quit #'my-boon-quit--keyboard-quit))
+        (apply fn args))))
+
 
   (boon-mode)
   (boon-insert)
