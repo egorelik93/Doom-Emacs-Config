@@ -5,6 +5,8 @@
 (require 'centaur-tabs)
 (require 'breadcrumb)
 
+(defconst my-tabline--icon-width 4)
+
 (setq breadcrumb-imenu-max-length 0.2)
 
 (defvar my-tabline-splitpoint 0.4)
@@ -98,11 +100,12 @@ Inhibit display of the tab bar in current window where
 
          (let* ((crumbs (unless header-line-format (breadcrumb-imenu-crumbs)))
                 (crumbs-width (if crumbs (string-width crumbs) 0))
-                (splitpoint (if header-line-format 0 (my-tabline-splitpoint)))
+                (splitpoint (if header-line-format my-tabline--icon-width (my-tabline-splitpoint)))
                 tabs tabs-width align)
 
            (cond
-            ((< splitpoint my-tabline-breadcrumb-min-length))
+            ((and (< splitpoint my-tabline-breadcrumb-min-length)
+                  (not header-line-format)))
             ((= my-tabline--splitpoint splitpoint)
              (setq tabs (or (centaur-tabs-template centaur-tabs-current-tabset)
                             (centaur-tabs-line-format centaur-tabs-current-tabset))))
@@ -126,7 +129,7 @@ Inhibit display of the tab bar in current window where
              :height centaur-tabs-icon-scale-factor)
             " "
             (if tabs
-                (string-limit crumbs (max 0 (- splitpoint 4)))
+                (string-limit crumbs (max 0 (- splitpoint my-tabline--icon-width)))
               (concat (truncate-string-to-width (buffer-name) 12 nil nil t) " > " crumbs))
             (when tabs (propertize " " 'display `((space :align-to (- right ,align)))))
             tabs
