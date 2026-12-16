@@ -165,6 +165,29 @@
 ; Having issues with it hanging.
 (set-file-template! 'gitignore-mode :ignore t)
 
+(after! magit
+  ;; Doom turns off `magit-revision-insert-related-refs' because it is expensive,
+  ;; but I like to at least always see the parents.
+  ;; So what we will do is turn it back on, but only display parents by defaults
+  ;; Use my/magit-show-related-refs to get all the information.
+  (setq magit-revision-insert-related-refs t
+        magit-revision-insert-related-refs-display-alist '((parents . t)
+                                                           (merged . nil)
+                                                           (contained . nil)
+                                                           (follows . nil)
+                                                           (precedes . nil)))
+
+  (defun my/magit-show-related-refs ()
+    "When visiting a commit, shows all parents"
+    (interactive)
+    (let ((magit-revision-insert-related-refs 'all)
+          (magit-revision-insert-related-refs-display-alist nil))
+      (magit-refresh)))
+
+  (map! :localleader :map magit-revision-mode-map
+        :desc "Show related refs" "r" #'my/magit-show-related-refs)
+  )
+
 
 (defun my-suppress-popup (pred)
   (push `(,pred display-buffer-no-window (allow-no-window . t))
