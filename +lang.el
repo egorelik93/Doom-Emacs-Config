@@ -207,3 +207,17 @@ Does not fire on single-letter words or on the argument of a \\command."
 ; Org
 
 (load! "+org" doom-user-dir)
+
+; Prose Common
+
+(use-package! mixed-pitch
+  :hook ((org-mode
+          markdown-mode markdown-ts-mode
+          ;; Trying this, see if I like it.
+          TeX-mode)
+         . mixed-pitch-mode)
+  :config
+
+  (setq mixed-pitch-set-height t)
+  (setq mixed-pitch-cursor-type nil)
+  )

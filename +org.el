@@ -16,13 +16,7 @@
   )
 
 
-(use-package! mixed-pitch
-  :hook (org-mode . mixed-pitch-mode)
-  :config
-
-  (setq mixed-pitch-set-height t)
-  (setq mixed-pitch-cursor-type nil)
-
+(after! mixed-pitch
   (dolist (face '(my-org-block-languageless-face
                   my-org-example-block-face
                   ;;Unclear if these have an effect, or if we want that.

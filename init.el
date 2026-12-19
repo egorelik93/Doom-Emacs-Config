@@ -279,6 +279,18 @@ continues to function despite using a dynamic list of modules."
        ;; Comment out in the first list.
        :lang
        emacs-lisp        ; drown in parentheses
+       ;; We want to enable a markdown reader everywhere, but not necessarily
+       ;; with tree-sitter.
+       ;; But the last item seems to win, and neither do we
+       ;; want to override the existing (markdown +tree-sitter) above.
+       ;; So we need to leave the existing item uncommented, and guard this one.
+       ;; Currently, modulep! does not work anywhere else in noninteractive mode,
+       ;; due to https://github.com/doomemacs/core/issues/8884.
+       ;; But because the doom! macro also populates the module cache in a loop,
+       ;; this seems to work here (presumably only for earlier items).
+       ;; If something goes wrong, check for updated implementations of
+       ;; doom!, modulep!, and doom-module.
+       (:if (not (modulep! :lang markdown)) markdown) ; writing docs for people to ignore
        (org +dragndrop +pretty)               ; organize your plain life in plain text
        (latex +cdlatex)               ; writing papers in Emacs has never been so fun
        (sh +lsp)                ; she sells {ba,z,fi}sh shells on the C xor
