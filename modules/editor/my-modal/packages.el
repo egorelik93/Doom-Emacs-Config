@@ -13,3 +13,7 @@
 ; Using this to allow an alternate path to C-c menu, without needing god mode.
 (package! theist-mode
   :recipe (:host github :repo "leotaku/theist-mode"))
+
+(unless (modulep! evil)
+  (local-package! my-no-evil-hscroll :local-repo "no-evil-hscroll")
+  )

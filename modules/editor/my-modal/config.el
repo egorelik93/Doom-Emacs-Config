@@ -267,13 +267,32 @@ pass (list nil) instead to indicate a nil `cursor-type'
         ;; In some terminals, C-j is always equivalent to C-RET.
         ;; Since C-i is useless anyway, may as well rebind use for C-k to replace C-j.
         "C-k" '(menu-item "" pixel-scroll-interpolate-down
-                :filter (lambda (cmd) (if (display-graphic-p)
+                :filter (lambda (cmd) (if (my-graphic-keyboard-p)
                                      #'pixel-scroll-interpolate-down
                                    #'scroll-down-line)))
         "C-S-j" (lookup-key global-map (kbd "C-j"))
         ;; Fallbacks in case you do want scrolling in terminals
         "C-p" #'pixel-scroll-interpolate-up
         "C-n" #'pixel-scroll-interpolate-down
+
+        ;; Normally prefer smarter-forward/backward,
+        ;; and really should be mixing with plain forward/backward-char,
+        ;; but for long lines this is convenient.
+        ;; Extremely tentative - pressing Ctrl, then my Code layer modifier,
+        ;; then j or l, ends up doing the same thing.
+        ;; So feel free to override this if a better idea comes up.
+        "U" #'left-word
+        "O" #'right-word
+
+        ;; Moved from C-M-l.
+        ;; Seems possibly useful, so do keep an eye if this
+        ;; gets confusing.
+        "C-M-p" #'reposition-window
+
+        "C-M-j" #'evil-scroll-column-left
+        "C-M-l" #'evil-scroll-column-right
+        "C-M-i" #'my-scroll-left-screen
+        "C-M-k" #'my-scroll-right-screen
         )
 
   (when (boundp '+dashboard-mode-map)

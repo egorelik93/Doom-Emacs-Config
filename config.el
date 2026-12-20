@@ -293,6 +293,14 @@ That is kkp's own notion of active: its key handlers are installed, even if the
 terminal reports no protocol enhancements enabled (the value is then 0)."
   (and (fboundp 'kkp--active-p) (kkp--active-p (frame-terminal))))
 
+;; This function is useful for setting keybindings.
+;; But be careful when it gets called; daemons do not
+;; necessarily have the same answer as their clients.
+(defun my-graphic-keyboard-p ()
+  "Non-nil if either we are in a graphical display or kkp is active"
+  (or (display-graphic-p) (my-kkp-active-p))
+  )
+
 ; Must place all modifications to the low-level key maps here;
 ; They are "terminal-local" variables, which means they will be reset
 ; for any frames in a second terminal window.
@@ -477,9 +485,20 @@ terminal reports no protocol enhancements enabled (the value is then 0)."
 ;; they cannot be undone by moving the cursor.
 ;; As such, think very carefully before binding any keys to them.
 ;; Boon makes them available via the x map on "x <" and "x >".
-;; Note they move opposite the direction suggested by the name.
+;; Note they move opposite the direction suggested by the name, so we swap
+;; the keys.
 (put 'scroll-left 'disabled nil)
 (put 'scroll-right 'disabled nil)
+
+(map! "C-x <" #'scroll-right
+      "C-x >" #'scroll-left)
+
+;; However, my-modal defines a version that is less ideosyncratic.
+;; Continue using C-x < or C-x > when we want auto-scrolling to lock.
+(when (modulep! :editor my-modal)
+  (map! "C-<prior>" #'my-scroll-left
+        "C-<next>" #'my-scroll-right)
+  )
 
 
 (use-package! ligature
