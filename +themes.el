@@ -214,6 +214,15 @@
        (my-batppuccin-darken color value)))
 
 
+   ;; My function.
+   ;; This seems to produce a more dramatic, visible effect than a negative recolor.
+   (defun my-batppuccin-recolor-opposite (color value theme)
+     "Lightens or darkens COLOR based on the current flavour."
+     (if (eq theme 'batppuccin-latte)
+         (my-batppuccin-darken color value)
+       (my-batppuccin-lighten color value)))
+
+
    (defun my-rgb-diff (rgb1 rgb2)
      (mapcar (lambda (i) (- (nth i rgb1) (nth i rgb2))) '(0 1 2))
      )
@@ -368,12 +377,19 @@
           `(org-code ((,class :foreground ,bat-green)))
           `(org-verbatim ((,class :foreground ,bat-teal)))
 
-          ;; catppuccin dynamically sets these. Lets copy what it does
+          ;; catppuccin dynamically sets these. Lets copy what it does.
+          ;; We are treating bat-diff-[x]-bg as a replacement for (catppuccin-recolor x 60)
+          ;; and trying to readjust from there.
+          ;; Note that the batppuccin diff-added/remove thus serve as the base for these.
           `(diff-hl-change ((,class :foreground ,(my-batppuccin-recolor bat-blue 50 theme) :background ,bat-diff-chg-bg)))
           `(diff-hl-delete ((,class :foreground ,(my-batppuccin-recolor bat-red 50 theme) :background ,bat-diff-del-bg)))
           `(diff-hl-insert ((,class :foreground ,(my-batppuccin-recolor bat-green 50 theme) :background ,bat-diff-add-bg)))
-          `(diff-refine-added ((,class (:foreground ,bat-green :background ,(my-batppuccin-recolor bat-diff-add-bg -20 theme) :weight bold :extend t))))
-          `(diff-refine-removed ((,class (:foreground ,bat-red :background ,(my-batppuccin-recolor bat-diff-del-bg -20 theme) :weight bold :extend t))))
+          ;; recolor-opposite produces a more dramatic deviation here than a negative recolor,
+          ;; but it is more visible and seems to be close to the color other themes use.
+          `(diff-refine-added ((,class (:foreground ,bat-green :background ,(my-batppuccin-recolor-opposite bat-diff-add-bg 20 theme) :weight bold :extend t))))
+          `(diff-refine-removed ((,class (:foreground ,bat-red :background ,(my-batppuccin-recolor-opposite bat-diff-del-bg 20 theme) :weight bold :extend t))))
+          ;; Catppuccin sets diff-refine-changed to foreground yellow, which is consistent with the modified indicator,
+          ;; but batppuccin sets it to a blue foreground/background, which is consistent with its other change faces.
 
           ;; Too visible for my preferences
           `(font-lock-comment-face ((,class (:foreground ,bat-overlay1 :slant italic))))
