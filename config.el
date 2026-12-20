@@ -472,6 +472,16 @@ terminal reports no protocol enhancements enabled (the value is then 0)."
 ;  )
 
 
+;; Allow these; they are useful for long lines.
+;; However, they really are idiosyncratic, in part because
+;; they cannot be undone by moving the cursor.
+;; As such, think very carefully before binding any keys to them.
+;; Boon makes them available via the x map on "x <" and "x >".
+;; Note they move opposite the direction suggested by the name.
+(put 'scroll-left 'disabled nil)
+(put 'scroll-right 'disabled nil)
+
+
 (use-package! ligature
   :load-path "path-to-ligature-repo"
   :config
