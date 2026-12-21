@@ -343,6 +343,15 @@ terminal reports no protocol enhancements enabled (the value is then 0)."
             ctl-tap-term-raw (kbd ctl-tap)
             ctl-dbl-tap-term-raw (kbd ctl-dbl-tap)))
 
+    ;; This is part of our workaround for AMD Adrenalin hijacking C-S-x;
+    ;; we have an AutoHotkey script that bypasses it, but it does leave a stray C-x.
+    ;; Use C-S-x for stray, rare commands we want to put somewhere.
+    ;; Ideally these are similar in nature to those in C-x.
+    (map! :map 'input-decode-map "C-S-x C-x" "C-S-x")
+
+    ;; A (tentative) fallback for reaching C-S-x on terminals.
+    (map! :map 'key-translation-map "C-x M-s" "C-S-x")
+
     ;; Outer guard created by Claude.
     ;; Wrap only once per terminal; a second wrap would capture the wrapper.
     (let ((term (frame-terminal)))
@@ -390,8 +399,9 @@ terminal reports no protocol enhancements enabled (the value is then 0)."
 (setq-default override-soft-tab-width 4)
 
 
-(map! "C-RET" #'cua-rectangle-mark-mode)
-(map! "C-<return>" #'cua-rectangle-mark-mode)
+;; Not intending to use this, but relocating from C-RET/<return>,
+;; which is getting in my way.
+(map! "C-S-x SPC" #'cua-rectangle-mark-mode)
 
 (map! :leader
       (:prefix "b"
