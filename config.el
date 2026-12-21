@@ -671,6 +671,9 @@ terminal reports no protocol enhancements enabled (the value is then 0)."
 
 (load! "+tools")
 
+;; Trying this out. Remove if disliked.
+(setq highlight-nonselected-windows t)
+
 (setq select-active-regions nil)
 
 ;(setq initial-frame-alist
