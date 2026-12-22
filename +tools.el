@@ -186,6 +186,13 @@
 
   (map! :localleader :map magit-revision-mode-map
         :desc "Show related refs" "r" #'my/magit-show-related-refs)
+
+
+  ;; Determined by Claude.
+  (dolist (mode '(magit-status-mode magit-diff-mode magit-revision-mode))
+    (put mode 'magit-diff-default-arguments
+         (cons "--color-moved=plain"
+               (get mode 'magit-diff-default-arguments))))
   )
 
 
