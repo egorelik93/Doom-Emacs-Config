@@ -358,6 +358,34 @@ terminal reports no protocol enhancements enabled (the value is then 0)."
             ctl-tap-term-raw (kbd ctl-tap)
             ctl-dbl-tap-term-raw (kbd ctl-dbl-tap)))
 
+    ;; This is part of our workaround for AMD Adrenalin hijacking C-S-x;
+    ;; we have an AutoHotkey script that bypasses it, but it does leave a stray C-x.
+    ;; Use C-S-x for stray, rare commands we want to put somewhere.
+    ;; Ideally these are similar in nature to those in C-x.
+    (map! :map 'input-decode-map "C-S-x C-x" "C-S-x")
+
+    ;; A (tentative) fallback for reaching C-S-x on terminals.
+    (map! :map 'key-translation-map "C-x M-s" "C-S-x")
+
+    ;; Outer guard modified from Claude (and ultimately evil).
+    ;; Wrap only once per terminal; a second wrap would capture the wrapper.
+    (let ((term (frame-terminal)))
+      (cond
+       ((and my-intercept-esc
+             (eq (terminal-live-p term) t) ; only patch tty
+             (not (terminal-parameter term 'my-esc-wrapped)))
+        ; Based on evil-init-esc from evil-core.el
+        ; My alt-taps don't work without it.
+        (let ((esc-map (lookup-key input-decode-map [?\e])))
+          (map! :map input-decode-map [?\e]
+                `(menu-item "" ,esc-map :filter ,#'my-esc)))
+        (set-terminal-parameter term 'my-esc-wrapped t))
+       ((and my-intercept-esc (display-graphic-p))
+        ;; In GUIs, we have to manually map C-[.
+        ;; Since GUIs don't use ESC, this should be safe.
+        (map! :map input-decode-map [?\C-\[] [C-\[]))
+       ))
+
     ;; My own innovation - redirect kkp's C-[ to <C-[>,
     ;; so that we can map the latter once and get it everywhere possible.
     ;; For backwards-compatibility, we then map <C-[>
@@ -374,35 +402,7 @@ terminal reports no protocol enhancements enabled (the value is then 0)."
     (if (eq my-intercept-esc 'always)
         (map! :map local-function-key-map [C-\[] [escape])
       (map! :map local-function-key-map [C-\[] [?\C-\[]))
-
-    ;; In GUIs, we have to manually map C-[.
-    ;; Since GUIs don't use ESC, this should be safe.
-    (when (and my-intercept-esc (display-graphic-p))
-      (map! :map input-decode-map [?\C-\[] [C-\[]))
-
-    ;; This is part of our workaround for AMD Adrenalin hijacking C-S-x;
-    ;; we have an AutoHotkey script that bypasses it, but it does leave a stray C-x.
-    ;; Use C-S-x for stray, rare commands we want to put somewhere.
-    ;; Ideally these are similar in nature to those in C-x.
-    (map! :map 'input-decode-map "C-S-x C-x" "C-S-x")
-
-    ;; A (tentative) fallback for reaching C-S-x on terminals.
-    (map! :map 'key-translation-map "C-x M-s" "C-S-x")
-
-    ;; Outer guard modified from Claude (and ultimately evil).
-    ;; Wrap only once per terminal; a second wrap would capture the wrapper.
-    (let ((term (frame-terminal)))
-      (when (and (or (eq my-intercept-esc 'always)
-                     (and my-intercept-esc
-                          (eq (terminal-live-p term) t))) ; only patch tty
-                 (not (terminal-parameter term 'my-esc-wrapped)))
-        ; Based on evil-init-esc from evil-core.el
-        ; My alt-taps don't work without it.
-        (let ((esc-map (lookup-key input-decode-map [?\e])))
-          (map! :map input-decode-map [?\e]
-                `(menu-item "" ,esc-map :filter ,#'my-esc)))
-        (set-terminal-parameter term 'my-esc-wrapped t))))
-  )
+  ))
 (unless (daemonp) (my-init-key-translation-maps))
 (add-hook 'server-after-make-frame-hook #'my-init-key-translation-maps)
 (add-hook 'kkp-terminal-setup-complete-hook #'my-init-key-translation-maps)
