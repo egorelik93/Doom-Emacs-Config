@@ -303,6 +303,50 @@ pass (list nil) instead to indicate a nil `cursor-type'
           "i" #'+dashboard/backward-button
           "k" #'+dashboard/forward-button))
 
+
+  (defvar my-boon-enable-esc-chord nil
+    "Causes the sequence fj (or whatever we choose) typed quickly to exit insert state.
+Suggested to enable this on machines where we cannot remap keys.
+Note it does not work in boon-special-state; it would break local bindings.")
+  (when my-boon-enable-esc-chord
+    ;; Found this snippet at https://github.com/jyp/boon/issues/140
+    (setq boon-two-char-escape-sequence "fj")
+    (setq boon-two-char-escape-delay 0.06)
+
+    (defun boon--two-char-exit-insert-state (s)
+      (when boon-insert-state
+        (let ((modified (buffer-modified-p)))
+          (insert (elt s 0))
+          (let* ((second-char (elt s 1))
+                 (event
+                  (if defining-kbd-macro
+                      (read-event nil nil)
+                    (read-event nil nil boon-two-char-escape-delay))))
+            (when event
+              (if (and (characterp event) (= event second-char))
+                  (progn
+                    (backward-delete-char 1)
+                    (set-buffer-modified-p modified)
+                    (boon-set-command-state))
+                (push event unread-command-events)))))))
+
+    (defun boon-two-char-exit-insert-state ()
+      (interactive)
+      (boon--two-char-exit-insert-state boon-two-char-escape-sequence))
+
+    (define-key boon-insert-map (substring boon-two-char-escape-sequence 0 1)
+                #'boon-two-char-exit-insert-state))
+
+  (defvar my-boon-esc-as-escape nil
+    "Make C-[ behave exactly as escape in insert-like states, even where they
+are distinguishable.
+An alternative solution on machines with limited remap possibilities -
+though at least Caps Lock <-> Ctrl is suggested for this one.")
+  (when my-boon-esc-as-escape
+    (map! (:map boon-insert-map "<C-[>" #'boon-set-command-state)
+          (:map boon-special-map "<C-[>" #'boon-set-command-state)))
+
+
   ; I am not using evil mode much; more convenient for C-z to be boon when I only
   ; have a laptop keyboard.
   ; Can use <leader> z to access visual modes directly.
