@@ -3,6 +3,11 @@
 # daemon if emacs isn't already running.
 #
 # Port of emacsc.ps1, itself based on doom's org-capture.
+#
+# Unlike emacsc.ps1, this does not detach by default. The .ps1 detaches because
+# Windows has no cheap equivalent of `&'; here, run `emacsc &' for that. Like
+# emacsclient, the shell waits for the client, which in turn waits for the frame
+# to close (unless -n is passed).
 
 cleanup() {
     emacsclient --eval '(let (kill-emacs-hook) (kill-emacs))' 2>/dev/null || true
@@ -12,10 +17,11 @@ is_server_running() {
     emacsclient --suppress-output --eval nil &>/dev/null
 }
 
-# Parse -a and -r flags; pass everything else through unchanged
+# Parse -a, -r and -t flags; pass everything else through unchanged
 has_a=false
 a_is_empty=true  # true when -a is absent OR passed with an empty/null value
 has_r=false
+has_t=false      # terminal client; it already opens its own frame
 new_args=()
 
 i=1
@@ -44,6 +50,10 @@ while [[ $i -le $# ]]; do
             has_r=true
             new_args+=("$arg")
             ;;
+        -t|-tty|--tty|-nw)
+            has_t=true
+            new_args+=("$arg")
+            ;;
         *)
             new_args+=("$arg")
             ;;
@@ -66,16 +76,13 @@ fi
 # Fix incompatible terminals
 [[ "$TERM" == "alacritty" ]] && export TERM=xterm-256color
 
-# Add -c (new frame) unless -r (reuse frame) was passed
+# Add -c (new frame) unless -r (reuse frame) or -t (which already opens a new
+# frame on the current terminal) was passed
 emacs_args=()
-$has_r || emacs_args+=("-c")
+$has_r || $has_t || emacs_args+=("-c")
 emacs_args+=("${new_args[@]}")
 
-# When cleanup is needed, wait for emacsclient so the trap fires after the
-# frame closes. Otherwise detach — the persistent daemon owns the frame.
-if $do_cleanup; then
-    emacsclient "${emacs_args[@]}"
-else
-    emacsclient "${emacs_args[@]}" &
-    disown
-fi
+# Wait for emacsclient, as emacsclient itself does. Cleanup depends on this: the
+# trap must fire after the frame closes. A terminal client (-t) must also stay
+# in the foreground, since it owns the tty. Detach with `emacsc &' if wanted.
+emacsclient "${emacs_args[@]}"
