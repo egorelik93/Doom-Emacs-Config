@@ -242,6 +242,21 @@ are open."
 
 (defvar my-esc-pred nil)
 (defvar my-esc-delay 0.01)
+(defvar my-intercept-esc t
+  "Whether we should intercept the escape key.
+Same behavior as `evil-intercept-esc', except we changed the default
+and extended 'always to cover kkp.
+We consider kkp to be like GUI, and thus we interpret t as excluding kkp.
+This was already the behavior of evil-intercept-esc,
+albeit probably not by design.
+
+In the terminal, escape and a meta key sequence both generate the
+same event.  In order to distinguish these, [we use]
+`input-decode-map'.  It is not necessary to do this in a graphical
+Emacs session.  However, if you prefer to use \"C-[\" as escape (which
+is identical to the terminal escape key code), this interception must
+also happen in graphical Emacs sessions.  Set this variable to
+`always', t (only in the terminal) or nil (never intercept).")
 
 ; Modified from evil-esc from evil-core.el
 (defun my-esc (map)
@@ -343,6 +358,28 @@ terminal reports no protocol enhancements enabled (the value is then 0)."
             ctl-tap-term-raw (kbd ctl-tap)
             ctl-dbl-tap-term-raw (kbd ctl-dbl-tap)))
 
+    ;; My own innovation - redirect kkp's C-[ to <C-[>,
+    ;; so that we can map the latter once and get it everywhere possible.
+    ;; For backwards-compatibility, we then map <C-[>
+    ;; according to my-intercept-esc.
+    ;; In the case of my-intercept-esc 'always, we have to do this.
+    ;; Otherwise, kkp maps its C-[ straight to ESC, in a way
+    ;; that bypasses our ESC mapping.
+    ;; It doesn't make sense to set 'always
+    ;; and then have C-[ be [escape] everywhere
+    ;; *except* kkp, after all.
+    ;; To get this to work, we had to map kkp's code
+    ;; for C-[ to [C-\[] in `my-kkp-term-raw-keys',
+    ;; which is already configured to do this sort of thing.
+    (if (eq my-intercept-esc 'always)
+        (map! :map local-function-key-map [C-\[] [escape])
+      (map! :map local-function-key-map [C-\[] [?\C-\[]))
+
+    ;; In GUIs, we have to manually map C-[.
+    ;; Since GUIs don't use ESC, this should be safe.
+    (when (and my-intercept-esc (display-graphic-p))
+      (map! :map input-decode-map [?\C-\[] [C-\[]))
+
     ;; This is part of our workaround for AMD Adrenalin hijacking C-S-x;
     ;; we have an AutoHotkey script that bypasses it, but it does leave a stray C-x.
     ;; Use C-S-x for stray, rare commands we want to put somewhere.
@@ -352,10 +389,12 @@ terminal reports no protocol enhancements enabled (the value is then 0)."
     ;; A (tentative) fallback for reaching C-S-x on terminals.
     (map! :map 'key-translation-map "C-x M-s" "C-S-x")
 
-    ;; Outer guard created by Claude.
+    ;; Outer guard modified from Claude (and ultimately evil).
     ;; Wrap only once per terminal; a second wrap would capture the wrapper.
     (let ((term (frame-terminal)))
-      (when (and (eq (terminal-live-p term) t)
+      (when (and (or (eq my-intercept-esc 'always)
+                     (and my-intercept-esc
+                          (eq (terminal-live-p term) t))) ; only patch tty
                  (not (terminal-parameter term 'my-esc-wrapped)))
         ; Based on evil-init-esc from evil-core.el
         ; My alt-taps don't work without it.
@@ -379,7 +418,9 @@ terminal reports no protocol enhancements enabled (the value is then 0)."
   (list (cons (substring alt-tap-term-raw 2) (cons alt-tap-term-raw #'translate-to-leader))
         (cons (substring alt-dbl-tap-term-raw 2) (cons alt-dbl-tap-term-raw #'translate-to-localleader))
         (cons (substring ctl-tap-term-raw 2) (kbd ctl-tap))
-        (cons (substring ctl-dbl-tap-term-raw 2) (kbd ctl-dbl-tap))))
+        (cons (substring ctl-dbl-tap-term-raw 2) (kbd ctl-dbl-tap))
+        ;; C-[
+        (cons (substring "\e[91;5u" 2) [C-\[])))
 
 (defadvice! my-kkp-term-raw-a (fn terminal-input)
   :around #'kkp--translate-terminal-input
