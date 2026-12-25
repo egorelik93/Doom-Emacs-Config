@@ -1,0 +1,33 @@
+;; Created by Claude from my QMK config.
+;; Kanata config: QMK-style tap/hold for Caps (Ctrl), Alt keys and Win.
+
+(defcfg
+  ;; Required so Kanata sees every key press, which is how
+  ;; "another key pressed while held = hold" works.
+  process-unmapped-keys yes
+  ;; Needed because RAlt is remapped. Remove it if Kanata rejects it.
+  windows-altgr add-lctl-release
+)
+
+(defsrc
+  caps lmet lalt ralt
+)
+
+(defalias
+  ;; Caps Lock: tap = Ctrl+F15, double tap = Ctrl+F18, hold = Ctrl.
+  ;; The -press variant picks hold as soon as another key is pressed,
+  ;; like the permissive hold in your QMK config.
+  cap (tap-hold-press 200 200 (tap-dance 200 (C-f15 C-f18)) lctl)
+
+  ;; Alt keys: tap = Alt+F13, double tap = Alt+F14, hold = Alt.
+  lal (tap-hold-press 200 200 (tap-dance 200 (A-f13 A-f14)) lalt)
+  ral (tap-hold-press 200 200 (tap-dance 200 (RA-f13 RA-f14)) ralt)
+
+  ;; This part is not really related to emacs, but I like it on machines I use.
+  ;; Win: tap = Win, double tap = Win+Alt+Space, hold = Win.
+  lwn (tap-hold-press 200 200 (tap-dance 200 (lmet M-A-spc)) lmet)
+)
+
+(deflayer base
+  @cap @lwn @lal @ral
+)
