@@ -320,7 +320,7 @@
   ;:bind ("C-c C-'" . claude-code-ide-menu) ; Set your favorite keybinding
   :init
   (map! :leader "M-'" #'claude-code-ide-menu
-                "C-'" #'claude-code-ide-menu)
+                "o l c" #'claude-code-ide-menu)
 
   :config
   (claude-code-ide-emacs-tools-setup) ; Optionally enable Emacs MCP tools
