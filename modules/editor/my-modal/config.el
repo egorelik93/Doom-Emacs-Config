@@ -399,8 +399,10 @@ though at least Caps Lock <-> Ctrl is suggested for this one.")
   )
 
 (use-package! theist-mode
-  :config
-  (map! :leader :desc "C-c" "M-c" #'theist-C-c)
+  :defer t
+  ;; A variation has been moved into the main config.el.
+  ;;:config
+  ;;(map! :leader :desc "C-c" "M-c" #'theist-C-c)
   )
 
 ;(map! :map '+dashboard-mode-map "i" #'+dashboard/backward-button)

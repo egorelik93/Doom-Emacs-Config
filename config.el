@@ -434,6 +434,122 @@ terminal reports no protocol enhancements enabled (the value is then 0)."
           (t (cdr hit)))))
 
 
+;; A list of keys that some emacs modes bind
+;; that doom leader may overriding.
+;; If following emacs conventions, this should
+;; really only be punctuation.
+;; Keep an eye on new additions to leader - including my own.
+(defconst my/leader-overriden-keys '(";" ":" "~"
+                                     "." "," "<"
+                                     "`" "'" "*"
+                                     "/"
+                                     "SPC" "RET" "TAB"
+                                     ;; This one is not actually overriden,
+                                     ;; but pairs with "<"
+                                     ">"
+                                     ))
+(defconst my/c-c-maps-to-exclude '(persp-mode-map
+                                   projectile-mode-map
+                                   general-override-mode-map
+                                   flycheck-mode-map))
+
+;; Heavily modified from Claude
+
+(defun my--c-c-submap (map)
+  (let ((b (and map (lookup-key map (kbd "C-c")))))
+    (and (keymapp b) b)))
+
+(defun my/exclude-keys (map exclude)
+  (let ((new-map (make-sparse-keymap))
+        (any nil))
+    (map-keymap
+     (lambda (ev def)
+       (unless (or (memq ev exclude)
+                   (lookup-key new-map (vector ev)))
+         (define-key new-map (vector ev) def)
+         (setq any t)))
+     map)
+    (when any new-map)
+    ))
+
+(defun my/original-c-c-map (&optional _map local-only-include maps-to-exclude)
+  "C-c bindings of active modes, skipping Doom's override map."
+  (interactive)
+  (let* ((exclusions (mapcar
+                      (lambda (s) (and (boundp s) (symbol-value s)))
+                      (append maps-to-exclude my/c-c-maps-to-exclude)))
+         (minor-mode-maps (seq-remove (lambda (map) (memq map exclusions)) (current-minor-mode-maps)))
+         (local-c-c-map (my--c-c-submap (current-local-map)))
+         no-l-map)
+    (when local-c-c-map
+      (setq no-l-map
+            (if local-only-include
+                (my/keymap-restrict local-c-c-map local-only-include)
+              (my/exclude-keys local-c-c-map '(?l)))))
+    (make-composed-keymap
+     (delq nil
+           (append (mapcar #'my--c-c-submap minor-mode-maps)
+                   (list no-l-map))))))
+
+(defun my/keymap-nonempty-p (map)
+  "Return non-nil if MAP is not empty."
+  (and map
+       (catch 'found
+         (map-keymap (lambda (_ def) (when def (throw 'found t))) map)
+         nil)))
+
+(defun my/keymap-restrict (map includes)
+  "Limits keymap MAP to the keys in INCLUDES"
+  (let ((some (make-sparse-keymap)))
+    (dolist (key includes)
+      (let ((b (lookup-key map (kbd key))))
+        (when b
+          (define-key some (kbd key) b)
+          )))
+    some))
+
+(map! "C-S-c" '(menu-item "" nil :filter my/original-c-c-map))
+(when (fboundp 'theist-menu)
+  ;; Aside from replacing our previous use of theist-mode,
+  ;; this makes for a reasonable fallback for C-S-c where unavailable.
+  (map! :leader "M-c" (theist-menu (kbd "C-S-c"))))
+
+(map! "C-c l"
+      `(menu-item "" nil :filter
+        ,(lambda (_)
+           (let* ((all (my/original-c-c-map nil nil '(yas-minor-mode-map
+                                                      outline-minor-mode-map)))
+                  (all-nonempty (my/keymap-nonempty-p all))
+                  ;; Mode bindings for the C-c characters my leader covers.
+                  (found (and all-nonempty (my/keymap-restrict all my/leader-overriden-keys))))
+             (when all-nonempty
+               (let ((m (make-sparse-keymap)))
+                 (when (and found (my/keymap-nonempty-p found))
+                   ;; This by default includes any keys from my/leader-overriden-keys on localleader.
+                   ;; I believe that actual localleader bindings take priority, however, since
+                   ;; this is defined on global-map.
+                   (set-keymap-parent m found)
+                   ;; This was originally on M-<f13>, so
+                   ;; consider bringing it back if we empty that slot.
+                   ;;
+                   ;; Can't seem to get this working with map!
+                   (define-key m (kbd "M-c") (cons "C-c extras" found)))
+                 (when (fboundp 'theist-full-remap)
+                   ;; This is redundant with C-c M-c, so consider if I like this.
+                   (define-key m (kbd "M-<f13>")
+                               ;; Based on theist-menu and theist-full-remap,
+                               ;; but using `all' instead.
+                               (cons
+                                "C-c local"
+                                `(menu-item "+theist-C-S-c"
+                                  (kbd "C-S-c")
+                                  :filter (lambda (&optional _)
+                                            (make-composed-keymap (mapcar
+                                                                   (lambda (it) (theist-remap ',all it))
+                                                                   theist-transformations)))))))
+                 m))))))
+
+
 ;; Set my tab-to-spaces preferences.
 (setq-default tab-stop-list '(4 8 12 16 20))
 ;; Set my preferred spacing when override-soft-tab-mode is on.
