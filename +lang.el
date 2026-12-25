@@ -208,6 +208,11 @@ Does not fire on single-letter words or on the argument of a \\command."
 
 (load! "+org" doom-user-dir)
 
+; Markdown
+
+(map! :after markdown-mode :localleader :map markdown-mode-map "O" #'as-org)
+(map! :after markdown-ts-mode :localleader :map markdown-ts-mode-map "O" #'as-org)
+
 ; Prose Common
 
 (use-package! mixed-pitch

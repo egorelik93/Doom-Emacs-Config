@@ -151,6 +151,8 @@
 
 (package! breadcrumb)
 
+(package! as-org)
+
 
 ;; Enable these where using email.
 (my-package-default-disable! ebdb)
