@@ -400,6 +400,51 @@ though at least Caps Lock <-> Ctrl is suggested for this one.")
 
 (use-package! theist-mode
   :defer t
+  :init
+  (after! boon
+
+    ;; Created by Claude.
+    (defun my/theist-boon-flip (key)
+      "Return what to type for KEY, following Boon's Control flip."
+      (let* ((ev (aref key 0))
+             (mods (and (integerp ev) (event-modifiers ev))))
+        (cond
+         ((or (not (integerp ev)) (memq 'meta mods)
+              (memq ev (append "\t\r\e{}[]$&=<>:;/?.,'`\"" nil)))
+          key)
+         ((memq 'control mods)
+          (vector (event-convert-list
+                   (append (remq 'control mods) (list (event-basic-type ev))))))
+         (t (vector (event-convert-list (list 'control ev)))))))
+
+    (defun my/boon-theist-menu (prefix-keys)
+      "Theist menu item with Boon's flip."
+      `(menu-item ,(format "theist-%s" (key-description prefix-keys)) ,prefix-keys
+        :filter (lambda (&optional _)
+                  ;; Created by Claude
+                  (let ((theist-transformations '(my/theist-boon-flip))
+                        (quit (make-sparse-keymap)))
+                    (define-key quit (kbd "C-g") #'keyboard-quit)
+                    (define-key quit (kbd "C-h") #'which-key-C-h-dispatch)
+                    (make-composed-keymap
+                     (list quit (theist-full-remap ,prefix-keys)))))))
+
+    (defvar my-boon-c-leader nil
+      "Prioritizes access to doom leader on boon c.
+
+On machines with alt-tap, it doesn't make much sense to do this.
+But on machines on where that is not available, it is a
+reasonable alternative.")
+
+    ;; Boon's c doesn't work which-key, so let's replace with theist.
+    ;; Though there are other differences.
+    (if my-boon-c-leader
+        (map! :map boon-command-map "c" (theist-menu (kbd "C-c")))
+      (map! :map boon-command-map "c" (my/boon-theist-menu (kbd "C-c"))))
+
+    ;; Another fallback for my C-S-c.
+    (map! :map boon-command-map "C" (theist-menu (kbd "C-S-c"))))
+
   ;; A variation has been moved into the main config.el.
   ;;:config
   ;;(map! :leader :desc "C-c" "M-c" #'theist-C-c)
