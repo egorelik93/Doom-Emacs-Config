@@ -238,6 +238,10 @@
        :desc "Evil ex path"                  "p"   nil
        :desc "From evil register"            "r"   nil)
 
+      ;;; <leader> L --- live share/collab
+      (:when (modulep! :tools collab)
+        "L" doom-leader-live\ share/collab-map)
+
       ;;; <leader> q --- quit/session
       (:prefix "q"
        :desc "Quit Emacs without saving"    "Q" (defun my-quit-all-with-error-code ()
