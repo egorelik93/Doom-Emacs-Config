@@ -1253,6 +1253,27 @@ are served via wsl.localhost using `my/wsl-distro-name'."
   )
 
 
+;; I have tracked down that because of
+;; https://github.com/microsoft/wslg/issues/894,
+;; it is possible for diff-hl to indirectly
+;; cause focus to repeatedly be lost, due to
+;; continuously triggering wsl.
+;; Note this doesn't really solve 894;
+;; the best for now is still to keep a WSL terminal open.
+;; But the worst of the focus being lost repeatedly
+;; at random times seems attributable to this.
+(when (featurep :system 'windows)
+  ;; Suggested by Google
+  (defadvice! my/diff-hl-not-wsl-p ()
+    :before-while #'turn-on-diff-hl-mode
+    (let ((path (or buffer-file-name default-directory)))
+      (not (and path
+                (string-match-p
+                 "\\`\\(?://\\|\\\\\\\\\\)\\(?:wsl\\$\\|wsl\\.localhost\\)"
+                 path)))))
+  )
+
+
 
 
 ; Must be at end of file
